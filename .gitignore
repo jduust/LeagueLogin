@@ -1,8 +1,17 @@
-bin/
-obj/
-publish/
-
+# Rust build output and release files (build-release.ps1)
+/target/
+/dist/
 *.wixpdb
-*.msi
-*.py
-*.txt
+
+# Never commit the update-signing private key (it lives in %USERPROFILE%\.leaguelogin)
+*.key
+
+# Local leftovers from the 1.x (C#) app and the old layout
+/rust/
+/bin/
+/obj/
+/publish/
+/LeagueLogin-*.msi
+/__pycache__/
+/main.py
+/combined_output.txt

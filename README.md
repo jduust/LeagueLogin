@@ -1,185 +1,177 @@
 # League Login
 
-A lightweight Windows tray app for switching between League of Legends accounts. Stores credentials securely in the Windows Credential Manager (DPAPI-encrypted, never plain text) and automates the Riot Client login using UI Automation — entirely in the background, no window stealing.
+A lightweight Windows tray app for switching between League of Legends accounts. Passwords are kept in Windows Credential Manager (DPAPI-encrypted, never plain text), and the Riot Client login is automated in the background with UI Automation. Riot is never brought to the front.
 
-<img width="360" height="519" alt="billede" src="https://github.com/user-attachments/assets/13e6afac-d46c-47b9-85fb-f842468a7055" />
-<img width="320" height="390" alt="billede" src="https://github.com/user-attachments/assets/5226e555-f6bf-47ef-b759-55a29d1ee52b" />
+Version 2 is a rewrite in Rust: one ~8 MB exe, about a third of the memory of 1.x, 0% CPU when idle, and updates that install with one click (or on their own, if you opt in).
+
+<img width="380" alt="Account list" src="docs/accounts.png" /> <img width="380" alt="Settings" src="docs/settings.png" />
 
 ---
 
-## Trust & Security
+## Trust & security
 
 > **Building from source is strongly recommended.**
 
-This app stores your Riot account passwords. You should never run arbitrary executables from the internet that handle credentials — including this one — without reviewing the source first.
+This app stores your Riot passwords. Don't run executables from the internet that handle credentials, including this one, without reviewing the source first. Everything is in this repository: read it, build it, and know what runs on your machine. The pre-built installer is a convenience, and **you use it at your own risk.**
 
-The code is all here. It is a few hundred lines of straightforward C# WPF. Read it, build it yourself, and know exactly what is running on your machine.
-
-A pre-built installer is provided below for convenience, but **the author makes no guarantees and you use it at your own risk.**
+- Passwords never leave Windows Credential Manager, except in an encrypted backup you create yourself (see [Backups](#moving-accounts-to-another-pc)).
+- Passwords are never written to the log. UI dumps in the log hide anything that looks like an e-mail address and never include field values.
+- Updates are only installed if they carry a valid **Ed25519 signature** from the release key (see [Updates](#updates)).
 
 ---
 
-## Download (pre-built)
+## Download
 
-[**LeagueLogin-1.1.1-x64.msi**](https://github.com/jduust/LeagueLogin/releases/download/v1.1.1/LeagueLogin-1.1.1-x64.msi)
+**New install:** [**Download LeagueLogin-Setup.exe**](https://github.com/jduust/LeagueLogin/releases/latest/download/LeagueLogin-Setup.exe) and run it.
 
-Requires Windows 10 or later, x64. No .NET runtime required — it is bundled inside the installer.
+- It installs League Login for your Windows user only, so it needs **no admin rights**.
+- It goes to `%LocalAppData%\Programs\LeagueLogin`, with a Start menu shortcut, an optional desktop shortcut, and optional start with Windows.
+- If an older all-users install of League Login is on the PC (1.x or the 2.0 MSI), Setup removes it first. Windows asks for permission once; your accounts and settings are kept.
+- Uninstall from **Settings → Apps**. You choose whether to keep or delete your saved accounts.
+- Requires Windows 10 or 11 (x64); no runtime needed.
 
-> **Windows SmartScreen warning:** When you run the installer, Windows may show a blue "Windows protected your PC" dialog. Click **More info → Run anyway**. This happens because the app is new and unsigned — it is not malicious. The warning will go away as the app accumulates download history.
+> **SmartScreen:** Windows may show "Windows protected your PC" because the installer isn't code-signed. Click **More info → Run anyway**. Updates never show this; it only appears for a file downloaded in a browser.
+
+### Upgrading from 1.x
+
+Click **Download & install** on the update banner in 1.x (or Settings → **Check now**); nothing else is needed.
+
+- 1.x installs [**LeagueLogin-2.0.0-x64.msi**](https://github.com/jduust/LeagueLogin/releases/latest/download/LeagueLogin-2.0.0-x64.msi). You can also run that file yourself: it replaces any 1.x install in place (one admin prompt, as before) and opens the new version.
+- From then on League Login updates itself to the newest version, without admin rights.
+- To switch to the no-admin per-user install as well, run `LeagueLogin-Setup.exe` once.
+- Your accounts, preferred account, launch history and settings carry over. They use the same Credential Manager entries and the same `%LocalAppData%\LeagueLogin` files.
+- Your "start with Windows" and desktop-shortcut choices are kept.
 
 ---
 
 ## Features
 
-### Account management
-- Saves accounts in **Windows Credential Manager** (DPAPI-encrypted, same store Windows itself uses)
-- **Star a preferred account** — pinned to the top of the list, used for boot auto-login
-- **Smart sort order** — preferred first, then most-recently-used, then alphabetical
-- **Per-account usage info** — "Launched 2 hr ago · 17 total" subtitle
-- **Right-click / overflow menu** on each row: Launch · Copy username · Set preferred · Edit · Remove
-- Rename-safe edits — usage history and preferred-account pointer follow the rename
+### Accounts
+- One click logs into any account. Clicking another account mid-login cancels the current one and switches.
+- **Star a preferred account**: it's pinned to the top and used for log-in-on-startup.
+- Sorted by preferred, then most recently used, then name. Each account shows "2 hr ago · 17 launches".
+- ⋯ / right-click menu: Log in · Copy username · Set as preferred · Edit · Remove.
+- Search appears once you have 6 or more accounts (Enter logs into the first match).
+- Renames keep the usage history and the preferred star.
 
 ### Login automation
-- One click to kill existing Riot processes, launch the client, and log in automatically
-- **Background-only** — uses UI Automation to fill fields and posts Enter via `PostMessage`. The Riot Client never gets foregrounded, so you can keep working while it logs in
-- Patch-aware — if a patch is required, clicks Update automatically, waits it out, then proceeds to launch
-- Verifies `LeagueClient.exe` actually started after clicking Play; re-clicks Play if the first click didn't register
-- Diagnostic UI tree dumps to your desktop on patch detection or unexpected timeouts (great for filing bugs)
+- Fills the Riot sign-in form in the background (UI Automation `ValuePattern` and `PostMessage`). Riot is never brought to the front.
+- **Clean switches by default:** like 1.x, it closes Riot and League and starts the client fresh, which avoids Riot's sign-out quirks. Settings → *Fast account switching* (opt-in) reuses an open Riot Client instead: it signs the current account out and the new one in, which is quicker but occasionally gets stuck.
+- **2FA:** when Riot asks for the e-mailed code, League Login pops up and asks for it. A full 6-digit code is submitted automatically, and *Remember this app for 30 days* is ticked for you (can be turned off).
+- **Launches League through the Riot Client's own API** instead of clicking buttons. It can't click the "Play" button of a video on the home screen. A guarded button click is only the fallback.
+- Patch-aware: waits for Riot to finish updating League before launching.
 
-### Boot auto-login
-- Settings → "Auto-login to preferred account on boot"
-- Adds a `--boot-login` flag to the Windows startup entry
-- Logs into your preferred account automatically when you sign into Windows
-- Skipped automatically if Riot/League is already running (won't interrupt an active session)
+### Startup & tray
+- Start with Windows (quietly in the tray), optionally logging into your preferred account. Skipped if Riot or League is already running.
+- Tray menu with every account, and a taskbar Jump List (right-click the taskbar button).
+- **Single instance:** opening League Login again brings up the running copy instead of starting a second one.
+- Resizable window (drag the grip in the bottom-right corner). The size is remembered.
 
-### System integration
-- **System tray** with right-click menu to switch accounts without opening the window
-- **Windows taskbar Jump List** — right-click the taskbar button to launch directly as any account
-- Window auto-sizes to fit your account list
-- Custom borderless window chrome
-- Auto-detects the Riot Client installation (works across drives and custom install paths)
-- Logs written to `%LocalAppData%\LeagueLogin\debug.log` (tray → View Logs)
+### Moving accounts to another PC
+Settings → **Backup → Export** writes a `.llbackup` file, encrypted with a passphrase you choose:
+- **Argon2id** (64 MiB, 3 passes) and **XChaCha20-Poly1305**.
+- The file header is authenticated too, so a tampered file is rejected.
+- Names and usernames are encrypted as well as passwords.
+
+On the other PC: Settings → **Import**, pick the file and enter the passphrase. Accounts that already exist are skipped unless you choose to replace them. **The passphrase can't be recovered.**
 
 ### Updates
-- **Built-in update check** against GitHub Releases on startup (once per day, can be disabled)
-- In-app banner offers Download & install · Release notes · Skip this version
-- Downloads the MSI and runs it via `msiexec /passive` — minimal interruption
-- Manual "Check now" button in Settings
+League Login checks GitHub once a day (Settings → Updates → *Check for updates*). When there's a new version:
+
+- **By default it asks first.** A banner offers **Download & install**. One click downloads it, verifies it and restarts into the new version. The ✕ skips that version.
+- **Install updates automatically** (off by default, opt-in) downloads in the background instead. It switches over the next time the app is in the tray and no login is running. If the window is open, a banner offers **Restart**.
+
+Either way:
+- The update goes to `%LocalAppData%\LeagueLogin\app\<version>\`, so no admin prompt is needed.
+- It's only used if it carries a valid **Ed25519 signature** from the release key, bound to its version number. The public key is built into the app. Anything else is deleted, so a tampered or corrupted download never runs.
+- The download uses Windows' own TLS and certificate store.
+
+The installed exe in `Program Files` stays the entry point (shortcuts, startup, Jump List). It checks the newest verified version in the update folder again and hands over to it.
 
 ---
 
 ## Building from source
 
-### Dependencies
+| Tool | For |
+|---|---|
+| [Rust](https://rustup.rs) (stable, 2024 edition) | everything |
 
-| Dependency | Version | Link |
-|---|---|---|
-| .NET SDK | 8.0 | [dotnet.microsoft.com](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) |
-| WiX Toolset *(MSI only)* | 6.x | `dotnet tool install --global wix` |
-| WiX UI extension *(MSI only)* | 6.0.2 | `wix extension add --global WixToolset.UI.wixext/6.0.2` |
-| Inno Setup *(optional)* | 6.x | [jrsoftware.org/isinfo.php](https://jrsoftware.org/isinfo.php) |
+```powershell
+cargo build --release          # target\release\LeagueLogin.exe (+ leaguelogin-cli.exe)
+cargo test
+```
 
-Clone the repo and `cd` into the project folder, then follow the steps below.
+`LeagueLogin.exe` is the whole app, and also its own installer: run under a name containing `setup` (or with `--install`), it shows the install window (`src/install.rs`, `src/gui/setup.rs`). Under any other name it runs as a portable app. The `leaguelogin-cli` tool does the same from a terminal (`list`, `login <account>`, `add`, `remove`, `export`, `import`, `status`, `dump-ui`).
+
+### Making a release
+
+```powershell
+# once: create the update-signing key (private half goes to %USERPROFILE%\.leaguelogin\ — back it up!)
+cargo run --release --bin release-sign -- keygen
+# bump `version` in Cargo.toml, then:
+.\build-release.ps1
+```
+
+This produces four files in `dist\`. **Attach all four** to a GitHub release tagged `v<version>`, marked as the latest release (not a pre-release):
+
+| File | Used by |
+|---|---|
+| `LeagueLogin-Setup.exe` | new installs |
+| `LeagueLogin-x64.exe` | in-app updates for 2.x (same file as the setup) |
+| `LeagueLogin-x64.exe.sig` | its signature; without it 2.x users only get a "download manually" banner |
+| `LeagueLogin-2.0.0-x64.msi` | users still on 1.x: their updater only installs the first `.msi` of the latest release |
+
+The 2.0.0 "bridge" MSI is the same file in every release; once installed, 2.0 updates itself. It and its WiX source are kept outside the repo in `%USERPROFILE%\.leaguelogin\bridge\`. Without a local copy, the script fetches it from the v2.0.0 release. `.\build-release.ps1 -RebuildBridge` rebuilds it (2.0.0 only; needs WiX 6).
+
+Back up `%USERPROFILE%\.leaguelogin\` (signing key + bridge MSI). If the signing key is lost, generate a new one; users then need to install the next Setup.exe by hand once.
+
+### Testing the UI
+
+`LEAGUELOGIN_TEST_DIR=<folder>` runs a fully isolated copy:
+- settings and logs go to that folder;
+- credentials use a separate `LeagueLoginTest_` prefix;
+- nothing is written to the Run key or the Jump List; installs go to `<folder>\Programs`, shortcuts to `<folder>\StartMenu` and `<folder>\Desktop`, and the Apps & Features entry to `HKCU\Software\LeagueLoginTest`;
+- the window is titled "League Login (test)".
+
+`tools/ui_driver.rs` (`ui-driver.exe`) clicks, types and takes screenshots through UI Automation without touching the real mouse, for example:
+
+```powershell
+ui-driver click "Add account" set "Riot username" "someone" expect "Enter the password." shot out.png
+```
 
 ---
 
-### Run (development)
+## Logs
 
-```powershell
-dotnet run
-```
+`%LocalAppData%\LeagueLogin\debug.log` (Settings → About → **Open log**).
 
----
-
-### Build (debug)
-
-```powershell
-dotnet build
-```
-
-The output lands in `bin\Debug\net8.0-windows\`.
-
----
-
-### Publish (self-contained exe + DLLs)
-
-```powershell
-dotnet publish LeagueLogin.csproj -c Release -r win-x64 --self-contained true `
-    -p:PublishSingleFile=true `
-    -p:EnableCompressionInSingleFile=true `
-    -p:DebugType=none `
-    -p:DebugSymbols=false `
-    -o publish
-```
-
-The `publish\` folder contains the exe and a handful of native DLLs (FlaUI UI Automation interop). **All of them are required** — copy the whole folder, not just the exe.
-
----
-
-### Build the installer
-
-One-time setup:
-
-```powershell
-dotnet tool install --global wix
-wix extension add --global WixToolset.UI.wixext/6.0.2
-```
-
-Then publish first (see above), then:
-
-```powershell
-wix build installer.wxs -ext WixToolset.UI.wixext -o LeagueLogin-1.1.1-x64.msi
-```
-
-Or use the helper script which builds the exe, the MSI, and (if Inno Setup is installed) the `.exe` setup in one go:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\build-installer.ps1
-```
-
-Flags: `-ExeOnly` (skip installers), `-NoInno` (MSI only), `-NoMsi` (Inno only).
-
-The MSI installer offers:
-- Desktop shortcut (optional, on by default)
-- Run at Windows login (optional, on by default)
-- Launch League Login now (Finish dialog checkbox)
-
----
-
-### Logs
-
-If something is not working, check the log file at:
-
-```
-%LocalAppData%\LeagueLogin\debug.log
-```
-
-Or open it from the tray icon → **View Logs**.
-
-When the app gets stuck during a patch or can't find the Play button, it dumps the entire Riot Client UI tree to your desktop as `LeagueLogin-ui-<reason>-<timestamp>.txt`. Attach that file to bug reports — it makes diagnosis trivial.
+If a login gets stuck, the log also gets a snapshot of the Riot Client's UI tree (names, ids and control types, never values), which is usually enough to diagnose it. Attach the log to bug reports.
 
 ---
 
 ## How it works
 
-1. Kills any running Riot Client / League processes
-2. Launches `RiotClientServices.exe` (located via Riot's own `RiotClientInstalls.json` manifest, falling back to drive scanning) with the `--force-renderer-accessibility` flag — required for UI Automation
-3. Waits for the login fields to appear, fills them via `ValuePattern` (no keyboard required, no foreground stealing)
-4. Submits via `PostMessage(WM_KEYDOWN/WM_CHAR/WM_KEYUP, VK_RETURN)` to the focused Chromium widget
-5. After the client lands on the home screen, classifies the launch area: **Play** → click and verify `LeagueClient.exe` starts; **Update/Install** → click and enter patch-wait mode; **patch in progress** → just wait, log progress, then click Play when it appears
-
-The sign-in button is located heuristically — it finds the unique nameless button with a `DefaultAction`, which reliably identifies the submit button regardless of the exact UI layout Riot is showing.
-
----
+1. Close Riot and League, then start `RiotClientServices.exe` with `--force-renderer-accessibility`, which UI Automation needs. The client is found via Riot's `RiotClientInstalls.json`, then the `riotclient:` URL handler, then a drive scan. (With *Fast account switching* on, an open client is reused instead, as long as League isn't running: the current account is signed out through the Riot Client's local API.)
+2. Wait for the sign-in screen and fill username and password via `ValuePattern`, then submit with a posted Enter.
+3. Watch the local API (`rso-authenticator`) for a 2FA prompt. If one appears, ask you for the code and enter it.
+4. Confirm the login through the API, then ask the Riot Client to launch League (`product-launcher`), waiting out any patch first.
 
 ## Credential storage
 
-Credentials are stored under `LeagueLogin_<label>` in Windows Credential Manager (`CRED_TYPE_GENERIC`, `CRED_PERSIST_LOCAL_MACHINE`). They are encrypted by Windows using DPAPI and are tied to the machine. You can view or delete them at any time via **Control Panel → Credential Manager → Windows Credentials**.
+Each account is a Credential Manager entry `LeagueLogin_<name>` (`CRED_TYPE_GENERIC`, `CRED_PERSIST_LOCAL_MACHINE`), encrypted by Windows (DPAPI). You can see or delete them under **Control Panel → Credential Manager → Windows Credentials**.
 
-Non-sensitive metadata (last-used timestamps, launch counts, preferred-account name) lives in `%LocalAppData%\LeagueLogin\accounts.json` and `settings.json`. These are preserved across uninstall/reinstall so your setup carries over.
+Non-secret data (launch history, preferred account, settings) lives in `%LocalAppData%\LeagueLogin\accounts.json` and `settings.json`. These survive uninstall and reinstall.
 
----
+## Repository layout
+
+| Path | What |
+|---|---|
+| `src/` | the app (`src/gui/`) and the shared login, Riot, credential and update code |
+| `src/main.rs` | `leaguelogin-cli` |
+| `tools/` | release signing, UI-test driver and scripts |
+| `Assets/` | app icon |
+
+League Login 1.x (C#/WPF) lives on in the git history (tags `v1.0.0`–`v1.1.0`).
 
 ## License
 
