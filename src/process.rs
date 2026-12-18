@@ -63,6 +63,13 @@ pub fn riot_running() -> bool {
     is_running("Riot Client.exe") || is_running("RiotClientServices.exe")
 }
 
+/// The Riot Client window is open. The Riot Client's own startup entry runs
+/// only `RiotClientServices.exe --launch-background-mode` (no window), which
+/// doesn't mean someone is using it.
+pub fn riot_window_open() -> bool {
+    is_running("Riot Client.exe")
+}
+
 const KILL_LIST: &[&str] = &[
     "LeagueClient.exe",
     "LeagueClientUx.exe",

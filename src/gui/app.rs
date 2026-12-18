@@ -211,12 +211,12 @@ impl App {
         } else if launch.boot_login {
             match app.settings.preferred_account.clone() {
                 Some(p)
-                    if !p.is_empty() && !process::riot_running() && !process::league_running() =>
+                    if !p.is_empty() && !process::riot_window_open() && !process::league_running() =>
                 {
                     logf!("--boot-login: logging in as {p}.");
                     app.launch(&cc.egui_ctx, &p, true);
                 }
-                Some(_) => logf!("--boot-login: Riot/League already running, skipping."),
+                Some(_) => logf!("--boot-login: Riot Client or League already open, skipping."),
                 None => logf!("--boot-login: no preferred account set, skipping."),
             }
         }
@@ -283,8 +283,11 @@ impl App {
             // switching" reuses a running client — except when an interrupted
             // attempt may have left Riot mid-flow (e.g. another account's 2FA
             // screen).
-            force_restart: force_restart || !self.settings.fast_switch,
-            never_kill: boot,
+            force_restart: force_restart || !self.settings.fast_switch || boot,
+            // At boot nothing of ours is running, but the Riot Client's own
+            // startup entry may have started it in background mode: then
+            // restart it cleanly rather than reusing it.
+            never_kill: boot && !process::riot_running(),
         };
         self.mfa_last_submitted.clear();
         worker::start(&self.job, ctx, label, opts);
